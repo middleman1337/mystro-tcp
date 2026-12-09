@@ -1,13 +1,16 @@
 +++
-title = "tcp"
+title = "TCP"
 chapter = false
-weight = 5
+weight = 6
 +++
 
 ## Summary
 
-This TCP Command and Control (C2) Profile is a Peer-to-Peer (P2P) profile for allowing inter-agent communications.
-The format for messages on the wire is simple. We have `messageA`, a properly formatted base64 Mythic message, that we need to send over the wire in 1KB chunks. Each chunked packet looks like the following:
+This TCP Command and Control (C2) Profile is a Peer-to-Peer (P2P) profile for
+allowing inter-agent communications.  The format for messages on the wire is
+simple.  We have `messageA`, a properly formatted base64 Mythic message, that
+we need to send over the wire in chunks.  Each chunked packet looks like the
+following:
 
 | Byte Size            | Meaning                                                                              |
 |:---------------------|:-------------------------------------------------------------------------------------|
@@ -19,12 +22,6 @@ The format for messages on the wire is simple. We have `messageA`, a properly fo
 Note: The 1KB chunk here is just an example. The chunk size can be whatever you want.
 
 If this is the callback that generated `messageA`, then this is the same message that you would send as if you were trying to send out through an egress profile (i.e. base64(uuid+data)).
-If you're another callback in a chain that's getting this message then this is either:
-
-* from somebody further away from egress - in which case you should bundle it up in a delegate message and forward it along closer to egress
-* from the direction of egress - in which case it's a message for you and you should process it as such
-
-The format of this message structure is meant to be simple enough that most agents should be able to support it, but complex enough that it provides the necessary components for chunking and transferring data.
 
 ## Configuration
 
@@ -50,5 +47,15 @@ True or False if this agent should do a key exchange or not.
 
 Either an aes256 key to use or no encryption at all.
 
+## The peer service of the estate
+
+The fork of the estate carries the profile in Go and adds the peer service
+that dials an agent which waits for a peer.  The service carries the messages
+between the agent and the team server and asks the team server for the tasking
+of the agent, because an agent of this profile has no way to ask for it on its
+own.  The service listens on the loopback of the estate on port 18085 and the
+operator cli of the estate opens the link with `mystroctl connect`.
+
 ## Authors
+
 - @its_a_feature_

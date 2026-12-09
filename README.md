@@ -1,39 +1,61 @@
-# Mythic P2P C2
+# TCP
 
-A simple P2P profile for Mythic Agents.
+This is the Mythic C2 Profile called tcp.  The upstream profile is written in
+python and carries no server of its own.  This fork carries the profile in Go,
+the way the other transports of the estate carry themselves, and adds the peer
+service that the estate needs to reach an agent that waits for a peer.
 
-In order to use it, another Agent needs to `link` to the Agent using it.
+## What the profile does
 
-## TCP C2 Workflow
+The agent of this profile does not call out.  It opens a tcp port on the host
+and waits there.  Whoever dials that port becomes the peer of the agent, and
+the messages of the agent travel over that socket.
 
-```mermaid
-sequenceDiagram
-    participant M as Mythic
-    participant F as DelegateAgent
-    participant A as Agent
-    Note over A: 1. Listens on Port
-    Note over F: 2. do link
-    F ->> A: 3. Connect to Port
-    loop single TCP Connection
-    A -->> F: (optional) 4
-    F -->> M: (optional) 5
-    M ->> F: 6
-    F ->> A: 7
-    end
+The messages on the wire are the ones Mythic uses internally, `b64(uuid+data)`,
+cut into frames:
+
+| Bytes | Meaning |
+|---|---|
+| 4 | the size of the frame without the two counters |
+| 4 | the number of the frames of the message |
+| 4 | the number of this frame |
+| the rest | the bytes of the frame |
+
+The counters are big endian.  The agent reads the frames the same way, so the
+peer of the agent has to write them the same way.
+
+## The peer service of the estate
+
+The service of this fork dials the agent on the address the operator names and
+carries the messages between the agent and the team server.  The agent speaks
+first, with its check in, and the service hands that message to the team
+server the same way the other profiles of the estate do.  The service asks the
+team server for the tasking of the agent every few seconds, because an agent
+of this profile has no way to ask for it on its own.
+
+The service listens on the loopback of the estate on port 18085 and offers a
+small interface:
+
+```bash
+curl -s http://127.0.0.1:18085/peers
+curl -s -X POST http://127.0.0.1:18085/peers -d '{"host":"10.0.0.5","port":4444}'
+curl -s -X DELETE http://127.0.0.1:18085/peers/10.0.0.5:4444
 ```
 
-4. The Agent sends data for Mythic to DelegateAgent
-5. DelegateAgent forwards the whole message as part of his messages to mythic
-6. Mythic knows that Agent can be reached via DelegateAgent and sends the data to DelegateAgent
-7. DelegateAgent forwards the encrypted message to the Agent
+The operator cli of the estate does the same with `mystroctl connect`.
 
-The actual messages exchanged over TCP (4 & 7) are the ones Mythic uses internally (`b64(uuid+aes(json))`).
-Messages will be pushed to the Agent from Mythic if the DelegateAgent allows it (
-[get_delegate_tasks=True](https://docs.mythic-c2.net/customizing/c2-related-development/c2-profile-code/agent-side-coding/delegates)), which is why the steps 4 & 5 are optional as long as the Agent does not have anything to report back.
+## The parameters of the profile
+
+| Parameter | Meaning |
+|---|---|
+| `port` | the port the agent waits on |
+| `localhost_only` | the agent waits on the loopback of the host only |
+| `killdate` | the day the agent stops running |
+| `encrypted_exchange_check` | the agent does a key exchange with the team server |
+| `AESPSK` | the crypto of the messages, `aes256_hmac` or `none` |
 
 ## How to install an agent in this format within Mythic
 
-Use mythic-cli to install it:
-`sudo ./mythic-cli install github https://github.com/MythicC2Profiles/tcp.git`
-
-See https://docs.mythic-c2.net/installation#installing-agents-c2-profiles for more information
+```bash
+sudo ./mythic-cli install github https://github.com/middleman1337/mystro-tcp.git
+```
