@@ -39,6 +39,12 @@ Whether the agent should bind to localhost only.
 
 When the agent should stop executing.
 
+### callback_interval
+
+The seconds between two questions for tasking.  The agent of this profile waits
+for a peer and has no way to ask the team server for its tasking on its own,
+so it asks over the link the peer holds open.
+
 ### encrypted_exchange_check
 
 True or False if this agent should do a key exchange or not.
@@ -51,10 +57,11 @@ Either an aes256 key to use or no encryption at all.
 
 The fork of the estate carries the profile in Go and adds the peer service
 that dials an agent which waits for a peer.  The service carries the messages
-between the agent and the team server and asks the team server for the tasking
-of the agent, because an agent of this profile has no way to ask for it on its
-own.  The service listens on the loopback of the estate on port 18085 and the
-operator cli of the estate opens the link with `mystroctl connect`.
+between the agent and the team server.  The agent asks the team server for its
+tasking over the link the peer holds open, and the service carries the
+question and the answer.  The service listens on the loopback of the estate on
+port 18085 and the operator cli of the estate opens the link with
+`mystroctl connect`.
 
 ## Authors
 

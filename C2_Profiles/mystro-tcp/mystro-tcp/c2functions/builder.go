@@ -150,6 +150,14 @@ var tcpc2parameters = []c2structs.C2Parameter{
 		Required:      false,
 	},
 	{
+		Name:          "callback_interval",
+		Description:   "Seconds between two questions for tasking",
+		DefaultValue:  10,
+		ParameterType: c2structs.C2_PARAMETER_TYPE_NUMBER,
+		Required:      false,
+		VerifierRegex: "^[0-9]+$",
+	},
+	{
 		Name:          "encrypted_exchange_check",
 		Description:   "Perform Key Exchange",
 		DefaultValue:  true,

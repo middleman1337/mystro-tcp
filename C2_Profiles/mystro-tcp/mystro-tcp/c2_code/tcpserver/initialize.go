@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -20,8 +19,6 @@ import (
 const (
 	// dialTimeout is the time the service waits for the peer to answer.
 	dialTimeout = 10 * time.Second
-	// pollInterval is the time between two questions for tasking.
-	pollInterval = 5 * time.Second
 	// retryDelay is the time the service waits before it dials again.
 	retryDelay = 5 * time.Second
 	// uuidLength is the length of the identifier every message carries.
@@ -43,6 +40,7 @@ type PeerManager struct {
 	mutex    sync.Mutex
 	peers    map[string]*Peer
 	client   *http.Client
+	context  context.Context
 }
 
 // Initialize prepares the manager of the peers.
@@ -50,6 +48,7 @@ func Initialize(configInstance InstanceConfig) *PeerManager {
 	manager := &PeerManager{
 		instance: configInstance,
 		peers:    make(map[string]*Peer),
+		context:  context.Background(),
 		client: &http.Client{
 			Timeout: 30 * time.Second,
 		},
@@ -81,7 +80,7 @@ func (m *PeerManager) Peers() []map[string]interface{} {
 }
 
 // AddPeer adds a peer to the manager and dials it.
-func (m *PeerManager) AddPeer(ctx context.Context, target TargetConfig) error {
+func (m *PeerManager) AddPeer(target TargetConfig) error {
 	if target.Host == "" {
 		return fmt.Errorf("the peer names no host")
 	}
@@ -107,7 +106,7 @@ func (m *PeerManager) AddPeer(ctx context.Context, target TargetConfig) error {
 		return err
 	}
 	if !exists {
-		go peer.run(ctx)
+		go peer.run(m.context)
 	}
 	return nil
 }
@@ -182,8 +181,6 @@ func (p *Peer) link(ctx context.Context) error {
 	go func() {
 		failed <- p.readLoop(conn)
 	}()
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -193,8 +190,6 @@ func (p *Peer) link(ctx context.Context) error {
 			p.linked = false
 			p.mutex.Unlock()
 			return err
-		case <-ticker.C:
-			p.poll(conn)
 		}
 	}
 }
@@ -240,34 +235,6 @@ func (p *Peer) rememberUUID(message []byte) {
 	defer p.mutex.Unlock()
 	if p.uuid == "" {
 		p.uuid = string(decoded[:uuidLength])
-	}
-}
-
-// poll asks the team server for the tasking of the peer.
-func (p *Peer) poll(conn net.Conn) {
-	p.mutex.Lock()
-	uuid := p.uuid
-	p.mutex.Unlock()
-	if uuid == "" {
-		return
-	}
-	poll, err := json.Marshal(map[string]interface{}{"action": "get_tasking", "tasking_size": -1})
-	if err != nil {
-		return
-	}
-	message := base64.StdEncoding.EncodeToString(append([]byte(uuid), poll...))
-	response, err := p.manager.sendToMythic([]byte(message))
-	if err != nil {
-		logging.LogError(err, "the team server took the question for tasking badly", "peer", p.target.Name)
-		return
-	}
-	if len(response) == 0 {
-		return
-	}
-	p.mutex.Lock()
-	defer p.mutex.Unlock()
-	if err = WriteMessage(conn, response); err != nil {
-		logging.LogError(err, "the peer took the tasking badly", "peer", p.target.Name)
 	}
 }
 

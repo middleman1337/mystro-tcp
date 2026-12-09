@@ -1,7 +1,6 @@
 package tcpserver
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -49,9 +48,7 @@ func (a *ApiServer) handlePeers(writer http.ResponseWriter, request *http.Reques
 			writeJSON(writer, http.StatusBadRequest, map[string]interface{}{"error": err.Error()})
 			return
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := a.manager.AddPeer(ctx, target); err != nil {
+		if err := a.manager.AddPeer(target); err != nil {
 			writeJSON(writer, http.StatusBadRequest, map[string]interface{}{"error": err.Error()})
 			return
 		}

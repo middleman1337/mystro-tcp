@@ -29,9 +29,10 @@ peer of the agent has to write them the same way.
 The service of this fork dials the agent on the address the operator names and
 carries the messages between the agent and the team server.  The agent speaks
 first, with its check in, and the service hands that message to the team
-server the same way the other profiles of the estate do.  The service asks the
-team server for the tasking of the agent every few seconds, because an agent
-of this profile has no way to ask for it on its own.
+server the same way the other profiles of the estate do.  The service is a
+relay: the agent of this profile has no way to ask for its tasking on its own,
+so it asks over the link the peer holds open, and the service carries the
+question to the team server and the answer back.
 
 The service listens on the loopback of the estate on port 18085 and offers a
 small interface:
@@ -51,6 +52,7 @@ The operator cli of the estate does the same with `mystroctl connect`.
 | `port` | the port the agent waits on |
 | `localhost_only` | the agent waits on the loopback of the host only |
 | `killdate` | the day the agent stops running |
+| `callback_interval` | the seconds between two questions for tasking |
 | `encrypted_exchange_check` | the agent does a key exchange with the team server |
 | `AESPSK` | the crypto of the messages, `aes256_hmac` or `none` |
 
