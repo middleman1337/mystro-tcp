@@ -147,6 +147,9 @@ func (p *Peer) state(name string) map[string]interface{} {
 	}
 }
 
+// ReadTimeout is the time a peer may stay silent before the link is closed.
+const ReadTimeout = 5 * time.Minute
+
 // run dials the peer and keeps the link up.
 func (p *Peer) run(ctx context.Context) {
 	for {
@@ -197,6 +200,11 @@ func (p *Peer) link(ctx context.Context) error {
 // readLoop takes the messages of the peer and hands them to the team server.
 func (p *Peer) readLoop(conn net.Conn) error {
 	for {
+		// a peer that sends nothing keeps the link open and the goroutine
+		// busy, so the read is bounded
+		if err := conn.SetReadDeadline(time.Now().Add(ReadTimeout)); err != nil {
+			return err
+		}
 		message, err := ReadMessage(conn)
 		if err != nil {
 			return err

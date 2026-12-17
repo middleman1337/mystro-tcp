@@ -10,6 +10,14 @@ import (
 // ChunkSize is the size of one frame the service writes.
 const ChunkSize = uint32(30000)
 
+// MaxFrameSize is the size of the biggest frame the service reads. A peer
+// that names a bigger frame does not get it: the size comes from the peer,
+// so a single frame could otherwise ask for gigabytes of memory.
+const MaxFrameSize = uint32(16 << 20)
+
+// MaxMessageSize is the size of the biggest message the service assembles.
+const MaxMessageSize = uint32(64 << 20)
+
 // WriteMessage writes a message to the peer in the frames the agent reads.
 //
 // The frame carries four bytes of the size of the frame without the two
@@ -68,6 +76,9 @@ func ReadMessage(conn net.Conn) ([]byte, error) {
 		if size < 8 {
 			return nil, errors.New("the frame of the peer is too short")
 		}
+		if size > MaxFrameSize {
+			return nil, errors.New("the frame of the peer is too big")
+		}
 		totalChunksBytes, err := readXBytes(conn, 4)
 		if err != nil {
 			return nil, err
@@ -83,6 +94,9 @@ func ReadMessage(conn net.Conn) ([]byte, error) {
 			return nil, err
 		}
 		totalBytes = append(totalBytes, chunkBytes...)
+		if uint32(len(totalBytes)) > MaxMessageSize {
+			return nil, errors.New("the message of the peer is too big")
+		}
 		if currentChunk+1 >= totalChunks {
 			return totalBytes, nil
 		}
